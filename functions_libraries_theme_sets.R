@@ -5,15 +5,14 @@ sapply(
   c("bayesplot",
     "brms",
     "tidybayes",
+    "dplyr",
+    "tidyr", 
     "rstan",
-    "tidyverse",
     "ggplot2",
     "posterior",
     "xtable",
     "readr",
-    "stringr",
-    "future",
-    "furrr"
+    "stringr"
   ),
   library,
   character.only = TRUE
@@ -207,36 +206,26 @@ scale_priors <- lapply(gam_vars, function(x)
 #'   including columns for the number of infected specimens (`nInfected`) and 
 #'   the total number of specimens examined (`nSpecimens`).
 #' @param priors List. A list of prior distributions and Stan variables generated for use in the `brms` package.
-#'
+#' @param iter numeric. number of iterations for the model run
+#' @param warmup numeric. how many iterations should be dedicated to the burnin
+#' @param control named vector. Additional parameters for model run such as adapt delta
 #' @return A list of brmsfit objects, one for each set of priors provided.
 
-run_models <- function(data, priors) {
-  lapply(x, function(x) {
-    brm(
-      nInfected | trials(nSpecimens) ~ 0 + Intercept,
-      data = x,
-      prior = priors$brm_prior,
-      stanvars = priors$int_prior,
-      family = beta_binomial(link = "identity", link_phi = "identity"),
-      iter = 5000,
-      warmup = 2000,
-      control = control,
-      cores = 2
-    )
-  })
-}
-
-run_models <- function(data, priors) {
+run_models <- function(data, 
+                       priors, 
+                       iter = 5000, 
+                       warmup = 2000,
+                       control = control) {
     brm(
       nInfected | trials(nSpecimens) ~ 0 + Intercept,
       data = data,
       prior = priors$brm_priors,
       stanvars = priors$int_prior,
       family = beta_binomial(link = "identity", link_phi = "identity"),
-      iter = 5000,
-      warmup = 2000,
+      iter = iter,
+      warmup = warmup,
       control = control,
-      cores = 2
+      cores = 8
     )
 }
 
@@ -333,13 +322,14 @@ est_infections <- function(data) {
 #' - Mean, Median, Standard Deviation (SD), Mean Absolute Deviation (MAD),
 #' - 5th and 95th percentiles (q5, q95), R-hat, Effective Sample Size (ESS) for bulk and tail.
 #'
-#' @param models List of `brmsfit` models.
+#' @param models List  of `brmsfit` models.
+#' @param mod_name character. Column name for model sublist names.
 #' 
 #' @return A data frame containing the diagnostics for each model's variables of interest
 #'         (b_Intercept, phi, lprior, lp__), with rows corresponding to each model in the input list.
 
 # Function to get results and diagnostics
-get_res_and_diag <- function(models) {
+get_res_and_diag <- function(models, mod_name = "prior") {
   averages <- list(
     av_b_intercept = data.frame(
       Variable = rep(NA, length(models)),
@@ -393,18 +383,18 @@ get_res_and_diag <- function(models) {
   
   for (i in seq_along(models)) {
     draw_sums <- posterior::summarise_draws(models[[i]])
-    prior <- names(models)[i]
+    names <- names(models)[i]
     averages[["av_b_intercept"]][i, ] <- draw_sums[draw_sums$variable == "b_Intercept", ]
-    averages[["av_b_intercept"]][i, "prior"] <- prior
+    averages[["av_b_intercept"]][i, mod_name] <- names
     
     averages[["av_phi"]][i, ] <- draw_sums[draw_sums$variable == "phi", ]
-    averages[["av_phi"]][i, "prior"] <- prior
+    averages[["av_phi"]][i, mod_name] <- names
     
     averages[["av_lprior"]][i, ] <- draw_sums[draw_sums$variable == "lprior", ]
-    averages[["av_lprior"]][i, "prior"] <- prior
+    averages[["av_lprior"]][i, mod_name] <- names
     
     averages[["av_lp_"]][i, ] <- draw_sums[draw_sums$variable == "lp__", ]
-    averages[["av_lp_"]][i, "prior"] <- prior
+    averages[["av_lp_"]][i, mod_name] <- names
   }
   
   av_df <- dplyr::bind_rows(averages)
@@ -422,13 +412,13 @@ get_res_and_diag <- function(models) {
 #' @return A `ggarrange` plot object containing the PPC plots for each sublist in the 
 #'   specified models list.
 #'
-plot_ppc_all_models <- function(models,dataset_name) {
+plot_ppc_all_models <- function(models) {
   ppc_plots <- list()
   for (i in seq_along(models)) {
-    prior <- names(models)[i]
+    mod_name <- names(models)[i]
     model <- models[[i]]
     ppc_plot <- pp_check(model, ndraws = 100) + 
-      ggtitle(paste(prior, "\ndata:", dataset_name)) + 
+      ggtitle(paste(prior, "\ndata:", mod_name)) + 
       theme_minimal()
     ppc_plots[[i]] <- ppc_plot
   }
@@ -439,7 +429,6 @@ plot_ppc_all_models <- function(models,dataset_name) {
   )
 }
 
-#### plotting ####
 
 
 

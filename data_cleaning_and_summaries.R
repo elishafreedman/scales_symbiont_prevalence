@@ -76,7 +76,7 @@ incidence_dataset <- lapply(sheets, function(x) {
   df <-as.data.frame(
     readxl::read_excel(
       "data/symbiont_incidences.xlsx",
-      sheet = x
+      sheet = x,
     )
   )
   df <- df |>
@@ -84,7 +84,26 @@ incidence_dataset <- lapply(sheets, function(x) {
 })
 names(incidence_dataset) <- sheet_names
 
-save(incidence_dataset, file = "data/cleaned_symbiont_incidences.Rda")
+
+# Apply integer conversion to specific columns across all data frames in the list
+incidence_dataset <- lapply(incidence_dataset, function(df) {
+  if ("nSpecimens" %in% names(df)) {
+    df$nSpecimens <- as.integer(df$nSpecimens)
+  }
+  if ("nInfected" %in% names(df)) {
+    df$nInfected <- as.integer(df$nInfected)
+  }
+  if ("pool_size" %in% names(df)) {
+    df$pool_size <- as.integer(df$pool_size)
+  }
+  
+  return(df)  
+})
+
+
+
+
+saveRDS(incidence_dataset, file = "data/cleaned_symbiont_incidences.rds")
 
 # check for any coinfections within individuals
 
