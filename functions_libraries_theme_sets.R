@@ -213,18 +213,18 @@ scale_priors <- lapply(gam_vars, function(x)
 
 run_models <- function(data, 
                        priors, 
-                       iter = 5000, 
-                       warmup = 2000,
-                       control = control) {
+                       iteration = 5000, 
+                       burnin = 2000,
+                       controls = control) {
     brm(
       nInfected | trials(nSpecimens) ~ 0 + Intercept,
       data = data,
       prior = priors$brm_priors,
       stanvars = priors$int_prior,
       family = beta_binomial(link = "identity", link_phi = "identity"),
-      iter = iter,
-      warmup = warmup,
-      control = control,
+      iter = iteration,
+      warmup = burnin,
+      control = controls,
       cores = 8
     )
 }
@@ -255,56 +255,25 @@ calc_beta <- function(b_int, phi){
   return(beta)
 }
 
-#' Estimate Infections Based on alpha and beta parameters 
+#' Calculate a Probability from the Incomplete Beta Distribution
 #'
-#' @param data Data frame. Input dataset containing at least the following columns:
-#'   - `Species`: Species identifiers.
-#'   - `nSpecimens`: Number of specimens sampled for each species.
-#' @param a Numeric. Shape parameter alpha of the beta distribution.
-#' @param b Numeric. Shape parameter beta of the beta distribution.
+#' @param n An integer or numeric value representing the total number of trials or samples.
+#' @param k An integer or numeric value representing the number of successes (or specific outcome).
+#' @param alpha A numeric value representing the shape parameter \( \alpha \) for the beta distribution.
+#' @param beta A numeric value representing the shape parameter \( \beta \) for the beta distribution.
+#' @param thresh A numeric value representing the threshold (lower bound for the incomplete beta function).
 #'
-#' @return A data frame containing the following columns:
-#'   - `Species`: Species identifiers.
-#'   - `nSpecimens`: Number of specimens sampled for each species.
-#'   - `prob`: Simulated probabilities from a beta distribution (infection probabilities).
-#'   - `nInfected`: Simulated number of infected specimens for each species.
+#' @return A numeric value representing the probability computed using the incomplete beta function
+#'         and the Gamma function.
 
-est_infections <- function(data, a, b){
-  dats <- data.frame(
-    Species = data$Species,
-    nSpecimens = data$nSpecimens,
-    prob = rbeta(n = data$nSpecimens,
-                 shape1 =a ,
-                 shape2 = b), #the initial beta function
-    nInfected = rep(NA, nrow(x))
-  )
-  Ns <- nrow(dats$Species)
-  
-  #get nInfected
-  dats$nInfected <- rbinom(n = Ns,
-                           size = as.numeric(dats$nSpecimens),
-                           prob = as.numeric(dats$prob))
-  return(dats)
+iBeta <- function(x, a, b) {
+  pbeta(x, a, b) * beta(a, b)
 }
 
-est_infections <- function(data) {
-  # Initialize a data frame to store results
-  dats <- data.frame(
-    sim_name = data$sim_name,
-    prior = data$priors,
-    nSpecimens = data$size,
-    alpha = data$alpha,
-    beta = data$beta,
-    prob = rbeta(n = nrow(data), shape1 = data$alpha, shape2 = data$beta), # Beta distribution
-    nInfected = rep(NA, nrow(data)) # Placeholder for the number of infected
-  )
-  
-  # Calculate nInfected using rbinom for each row in the data frame
-  dats$nInfected <- mapply(function(specimens, prob) {
-    rbinom(n = 1, size = specimens, prob = prob)
-  }, dats$nSpecimens, dats$prob)
-  
-  return(dats)
+PHD <- function(n, k, alpha, beta, thresh) {
+  1 - iBeta(
+    thresh, k + alpha, n - k + beta) * 
+    gamma(n + alpha + beta) / (gamma(k + alpha) * gamma(n - k + beta))
 }
 
 #### summaries ####
@@ -412,13 +381,13 @@ get_res_and_diag <- function(models, mod_name = "prior") {
 #' @return A `ggarrange` plot object containing the PPC plots for each sublist in the 
 #'   specified models list.
 #'
-plot_ppc_all_models <- function(models) {
+plot_ppc_all_models <- function(models,dataset_name) {
   ppc_plots <- list()
   for (i in seq_along(models)) {
-    mod_name <- names(models)[i]
+    prior <- names(models)[i]
     model <- models[[i]]
     ppc_plot <- pp_check(model, ndraws = 100) + 
-      ggtitle(paste(prior, "\ndata:", mod_name)) + 
+      ggtitle(paste(prior, "\ndata:", dataset_name)) + 
       theme_minimal()
     ppc_plots[[i]] <- ppc_plot
   }
@@ -428,6 +397,8 @@ plot_ppc_all_models <- function(models) {
     nrow = 3
   )
 }
+
+
 
 
 

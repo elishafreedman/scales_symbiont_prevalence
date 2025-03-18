@@ -5,7 +5,7 @@
 symbiont_screening <- read_csv("data/symbiont_screening.csv")
 
 symbiont_screening <- symbiont_screening |>
-  filter(!is.na(family) & !is.na(genus) & !is.na(species))
+  filter(!is.na(family))
 
 Species_count <-
   symbiont_screening |> 
@@ -79,10 +79,13 @@ incidence_dataset <- lapply(sheets, function(x) {
       sheet = x,
     )
   )
-  df <- df |>
-    filter(!is.na(Family) & !is.na(Genus) & !is.na(Species))
+   df_filt <- df |>
+    filter(!is.na(Family) | !is.na(Order) | !is.na(Class))
+   
+   return(df_filt)
 })
 names(incidence_dataset) <- sheet_names
+
 
 
 # Apply integer conversion to specific columns across all data frames in the list

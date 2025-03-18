@@ -9,7 +9,6 @@ control <- list(
   adapt_engaged = TRUE,
   adapt_delta = 0.95, #increased from default of 0.8
   stepsize = 0.02, # 0.05 default
-  max_treedepth = 15
 )
 
 #### Load Data ####
@@ -123,10 +122,10 @@ brm_Fsim_sim_param_scale_10000 <- lapply(
 
 brm_Fsim_results_scale <- list(
 
-  "10_" = brm_Fsim_sim_scale_10,
-  "100" = brm_Fsim_sim_scale_100,
-  "1000" = brm_Fsim_sim_scale_1000,
-  "10000" =brm_Fsim_sim_scale_10000
+  "10" = brm_Fsim_sim_param_scale_10,
+  "100" = brm_Fsim_sim_param_scale_100,
+  "1000" = brm_Fsim_sim_param_scale_1000,
+  "10000" =brm_Fsim_sim_param_scale_10000
 )
 
 saveRDS(
@@ -207,7 +206,7 @@ arth_dists <- data.frame(
 arth_sims_plot <- ggplot(all_dists_arth)+
   geom_line(aes(x = x_range, y = dist, 
             colour = as.character(df_num)),
-            linewidth = 1)+
+            linewidth = 0.8)+
   facet_grid(rows = vars(df_size), cols = vars(prior))+
   labs(
     x = "Infection prevalence",
@@ -237,5 +236,68 @@ ggsave(
 
 
 ##### scale parameter simulated data ####
+
+res_scale_plot_df <- res_scale_df |>
+  filter(Variable %in% c("b_Intercept", "phi")) |> 
+  select(df_size, df_num, prior, Variable, mean) |> 
+  pivot_wider(
+    names_from = Variable,
+    values_from = mean
+  ) |>
+  mutate(
+    alpha = calc_alpha(b_Intercept, phi),# Calculate alpha using b_int and phi
+    beta = calc_beta(b_Intercept, phi) # Calculate beta using b_int and phi
+  )
+
+all_dists_scale <- res_scale_plot_df |>
+  rowwise() |>
+  mutate(
+    dist = list(data.frame(
+      x_range = seq(0, 1, 0.01),
+      dist = dbeta(seq(0, 1, 0.01), alpha, beta)
+    )
+    )
+  ) |>
+  unnest(dist)
+
+
+scale_dists <- data.frame(
+  x_range = seq(0, 1, 0.01),
+  dist = dbeta(seq(0, 1, 0.01), 
+               param_list$coccomorpha[[1]],
+               param_list$coccomorpha[[2]]
+  )
+)
+
+scale_sims_plot <- ggplot(all_dists_scale)+
+  geom_line(aes(x = x_range, y = dist, 
+                colour = as.character(df_num)),
+            linewidth = 0.8)+
+  facet_grid(rows = vars(df_size), cols = vars(prior))+
+  labs(
+    x = "Infection prevalence",
+    y = "Probability density"
+  ) +
+  scale_color_viridis_d(option = "rocket",
+                        begin = 0.8, 
+                        end = 1)+
+  theme_set+
+  theme(legend.position = "none")
+
+# add averages
+scale_sims_plot <- scale_sims_plot +
+  geom_line(
+    data = scale_dists, 
+    aes(x = x_range, y = dist), 
+    color = "blue", linewidth = 0.8
+  )
+
+ggsave(
+  "data/analysis_results/simulated/figures/scale_sims_plot.png", 
+  plot = scale_sims_plot, 
+  width = 10, 
+  height = 8, 
+  dpi = 300
+)
 
 
