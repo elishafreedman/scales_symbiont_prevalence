@@ -4,5 +4,6 @@
 .Ruserdata
 .rds
 .Rda
+.Rproj
 
 data/analysis_results/*

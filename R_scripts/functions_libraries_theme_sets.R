@@ -313,17 +313,6 @@ est_infection <- function(alpha, beta, lower, upper) {
   return(result$value)
 }
 
-PHDExp <- function(n, k, alpha, beta, thresh) {
-  a_post <- k + alpha
-  b_post <- n - k + beta
-
-  log_pb <- pbeta(thresh, a_post, b_post, log.p = TRUE)
-
-  est <- 1 - exp(log_pb)
-  return(est)
-}
-
-
 
 #### summaries ####
 
