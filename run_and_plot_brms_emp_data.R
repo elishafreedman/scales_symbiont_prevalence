@@ -293,7 +293,27 @@ all_dataset_details <- dplyr::bind_rows(
   emp_data_arth,
   emp_data_ins,
   emp_data_hem,
-  emp_data_scales
+  emp_data_scales,
+  .id = 'Taxonomic_rank'
+  )|>
+  mutate(
+    'Taxonomic_rank' = case_when(
+      str_detect(Taxonomic_rank, "1") ~ "Phylum Arthropoda",
+      str_detect(Taxonomic_rank, "2") ~ "Class Insecta",
+      str_detect(Taxonomic_rank, "3") ~ "Order Hemiptera",
+      str_detect(Taxonomic_rank, "4") ~ "Infraorder Coccomorpha"
+    )
+  )|>
+  mutate(
+    'sim_name' = 
+    case_when(
+      str_detect(sim_name, "H") ~ "Hamiltonella",
+      str_detect(sim_name, "C") ~ "Cardinium",
+      str_detect(sim_name, "W") ~ "Wolbachia",
+      str_detect(sim_name, "R") ~ "Rickettsia",
+      str_detect(sim_name, "S") ~ "Spiroplasma",
+      TRUE ~ NA_character_
+    )
   )
 
 res_sums <- res_all_df |>
